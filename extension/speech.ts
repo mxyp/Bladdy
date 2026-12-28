@@ -5,17 +5,28 @@ export const profiles = {
   fast: { delay: 4, maxMs: 2500, pauseMs: 180 }
 }
 
+export type Profile = keyof typeof profiles
+export interface Segment {
+  start: number
+  end: number
+  overlap: number
+  frames: Float32Array<ArrayBuffer>[]
+  style?: { seconds: string, characters: number, lines: number }
+}
+
 export class Segmenter {
+  private profile: typeof profiles[Profile]
+  private start = 0
   constructor(profile = profiles.natural) {
     this.profile = profile
   }
 
-  frames = []
-  prefix = []
+  frames: Segment['frames'] = []
+  prefix: Segment['frames'] = []
   quiet = 0
   voiced = 0
 
-  push({ data, start }) {
+  push({ data, start }: { data: ArrayBuffer, start: number }): Segment | undefined {
     const samples = new Float32Array(data)
     let energy = 0
     for (const sample of samples) energy += sample * sample
@@ -46,13 +57,13 @@ export class Segmenter {
   }
 }
 
-export function wav(samples) {
+export function wav(samples: Float32Array) {
   const size = samples.length * 2
   const bytes = new Uint8Array(44 + size)
   const view = new DataView(bytes.buffer)
-  const text = (offset, value) => bytes.set(new TextEncoder().encode(value), offset)
-  const u32 = (offset, value) => view.setUint32(offset, value, true)
-  const u16 = (offset, value) => view.setUint16(offset, value, true)
+  const text = (offset: number, value: string) => bytes.set(new TextEncoder().encode(value), offset)
+  const u32 = (offset: number, value: number) => view.setUint32(offset, value, true)
+  const u16 = (offset: number, value: number) => view.setUint16(offset, value, true)
   text(0, 'RIFF')
   u32(4, size + 36)
   text(8, 'WAVEfmt ')
@@ -69,7 +80,7 @@ export function wav(samples) {
   return bytes
 }
 
-export async function encode(frames, rate) {
+export async function encode(frames: Segment['frames'], rate: number) {
   const length = frames.length * frames[0].length
   const context = new OfflineAudioContext(1, Math.round(length * 16000 / rate), 16000)
   const input = context.createBuffer(1, length, rate)

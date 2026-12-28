@@ -1,10 +1,12 @@
-import test from 'node:test'
+import { afterEach, jest, test } from 'bun:test'
 import assert from 'node:assert/strict'
-import { Captions } from '../extension/captions.js'
-import { send } from '../extension/openrouter.js'
+import { Captions } from '../extension/captions.ts'
+import { send } from '../extension/openrouter.ts'
 
-test('timeout after 20 seconds skips one cue and restores service', async t => {
-  t.mock.timers.enable({ apis: ['setTimeout'] })
+afterEach(() => jest.useRealTimers())
+
+test('timeout after 20 seconds skips one cue and restores service', async () => {
+  jest.useFakeTimers()
   const warnings = []
   const hang = (_, {signal}) => new Promise((resolve, reject) => {
     signal.addEventListener('abort', () => reject(signal.reason))
@@ -12,9 +14,9 @@ test('timeout after 20 seconds skips one cue and restores service', async t => {
   const c = new Captions(8000, () => 0, (s, _, signal) =>
     s.start ? 'Recovered' : send({}, 'fake', signal, hang), message => warnings.push(message))
   const first = c.submit({ start:0, end:4000 })
-  t.mock.timers.tick(19999)
+  jest.advanceTimersByTime(19999)
   assert.equal(c.pending, 1)
-  t.mock.timers.tick(1)
+  jest.advanceTimersByTime(1)
   await first
   assert.match(warnings[0], /timed out after 20 seconds/)
   assert.equal(c.missed, 1)

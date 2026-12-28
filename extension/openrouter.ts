@@ -1,6 +1,16 @@
-import { encode } from './speech.js'
+import { encode } from './speech.ts'
+import type { Segment } from './speech.ts'
+import type { Translate, Subtitle } from './captions.ts'
 
-export function translator({ key, source, target, model, preset, rate }, request = fetch) {
+export interface TranslationOptions {
+  key: string
+  source: string
+  target: string
+  model: string
+  preset: string
+}
+
+export function translator({ key, source, target, model, preset, rate }: TranslationOptions & { rate: number }, request = fetch): Translate {
   return async (segment, context, signal) => {
     const data = await encode(segment.frames, rate)
     signal.throwIfAborted()
@@ -30,7 +40,7 @@ export function translator({ key, source, target, model, preset, rate }, request
   }
 }
 
-export async function send(body, key, signal, request) {
+export async function send(body: unknown, key: string, signal: AbortSignal, request: typeof fetch) {
   const controller = new AbortController()
   const cancel = () => controller.abort()
   signal.throwIfAborted()
@@ -42,19 +52,19 @@ export async function send(body, key, signal, request) {
       headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     })
-    const hints = { 401: 'Check the API key.', 402: 'Check available credits.', 429: 'Rate limit reached.' }
+    const hints: Record<number, string> = { 401: 'Check the API key.', 402: 'Check available credits.', 429: 'Rate limit reached.' }
     if (!response.ok) {
       const temporary = response.status >= 500 || [408, 429].includes(response.status)
       const hint = hints[response.status] || (temporary ? 'Service temporarily unavailable.' : 'Check model and permissions.')
-      const error = new Error('OpenRouter ' + response.status + '. ' + hint)
+      const error: Error & { permanent?: boolean, cooldown?: number } = new Error('OpenRouter ' + response.status + '. ' + hint)
       error.permanent = !temporary
       if (response.status === 429) {
-        const retry = response.headers.get('Retry-After')
+        const retry = response.headers.get('Retry-After') ?? ''
         error.cooldown = Number(retry) * 1000 || Date.parse(retry) - Date.now() || 10000
       }
       throw error
     }
-    const result = await response.json()
+    const result: { error?: unknown, output?: { content?: { type: string, text?: string }[] }[] } = await response.json()
     const text = result.output?.flatMap(item => item.content || [])
       .filter(part => part.type === 'output_text').map(part => part.text).join('').trim()
     if (result.error || !text) throw new Error('OpenRouter returned no subtitle. Check the selected model.')
@@ -72,7 +82,7 @@ export async function send(body, key, signal, request) {
 }
 
 // Timestamps refer to the full WAV, including the previous clip's overlap.
-export function timedSubtitles(raw, segment) {
+export function timedSubtitles(raw: string, segment: Pick<Segment, 'start' | 'end' | 'overlap'>): Subtitle[] {
   const { start, end, overlap = 0 } = segment
   const origin = start - overlap
   const value = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
@@ -91,7 +101,7 @@ export function timedSubtitles(raw, segment) {
     // Preserve the words if the model omitted timing metadata.
     return [{ start, end, text: rows.map(row => row.text.trim()).join(' ') }]
   }
-  const cues = []
+  const cues: Subtitle[] = []
   for (const row of rows.sort((a,b) => a.start - b.start)) {
     const from = Math.max(start, origin + Math.round(row.start * 1000))
     const until = Math.min(end, origin + Math.round(row.end * 1000))

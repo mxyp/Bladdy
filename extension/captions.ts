@@ -1,3 +1,15 @@
+import type { Segment } from './speech.ts'
+
+export interface Subtitle { start: number, end: number, text: string }
+export type Translate = (segment: Segment, context: string[], signal: AbortSignal) => Promise<string | Subtitle[]>
+type Measure = (text: string) => number
+type Notify = (message: string, disabled?: boolean) => void
+interface Cue extends Subtitle {
+  ready: number
+  pages: ReturnType<typeof splitSubtitle>
+  timeline?: { from?: number, until: number, text: string }[]
+}
+
 export const qualityStyles = {
   adaptive: { seconds: '1.5 to 6', characters: 80, lines: 2 },
   longer: { seconds: '3 to 8', characters: 120, lines: 3 },
@@ -6,7 +18,7 @@ export const qualityStyles = {
 
 // Plan line breaks once, before playback. Measure in em so zoom and fullscreen
 // can scale the same lines without changing the words on screen.
-export function splitSubtitle(text, width = s => Array.from(s).length * 0.6, style) {
+export function splitSubtitle(text: string, width: Measure = s => Array.from(s).length * 0.6, style?: Segment['style']) {
   const clean = text.replace(/\s+/gu, ' ').trim()
   const chars = Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' })
     .segment(clean), item => item.segment)
@@ -52,23 +64,28 @@ export function splitSubtitle(text, width = s => Array.from(s).length * 0.6, sty
 
 // Keep results in source order. A late reply cannot overwrite a newer cue.
 export class Captions {
-  cues = []
+  readonly controller = new AbortController()
+  private width?: Measure
+  private delay: number
+  private clock: () => number
+  private translate: Translate
+  private notify: Notify
+  cues: Cue[] = []
   pending = 0
   late = 0
-  latency = null
+  latency: number | null = null
   missed = 0
   resumeAt = 0
 
-  constructor(delay, clock, translate, notify, width) {
+  constructor(delay: number, clock: () => number, translate: Translate, notify: Notify, width?: Measure) {
     this.width = width
     this.delay = delay
     this.clock = clock
     this.translate = translate
     this.notify = notify
-    this.controller = new AbortController()
   }
 
-  async submit(segment) {
+  async submit(segment: Segment) {
     const { signal } = this.controller
     if (signal.aborted) return
     if (this.clock() < this.resumeAt || this.pending >= 3) {
@@ -77,7 +94,7 @@ export class Captions {
       return
     }
     const context = this.cues.filter(cue => cue.text).slice(-5).map(cue => cue.text)
-    const cue = { start: segment.start, end: segment.end, text: '' }
+    const cue: Cue = { ready: Infinity, pages: [], start: segment.start, end: segment.end, text: '' }
     this.cues.push(cue)
     if (this.cues.length > 96) this.cues.shift()
     this.pending++
@@ -115,14 +132,15 @@ export class Captions {
       } else {
         cue.pages = splitSubtitle(cue.text, this.width)
       }
-    } catch (error) {
+    } catch (cause) {
+      const error = cause instanceof Error ? cause : new Error(String(cause))
       if (signal.aborted) return
       this.missed++
-      if (error.permanent) {
+      if ('permanent' in error && error.permanent) {
         this.close()
         this.notify(error.message + ' Translation disabled until restart.', true)
       } else {
-        if (error.cooldown) this.resumeAt = this.clock() + Math.max(1000, error.cooldown)
+        if ('cooldown' in error && typeof error.cooldown === 'number') this.resumeAt = this.clock() + Math.max(1000, error.cooldown)
         this.notify(error.message + ' Skipping this segment.')
       }
     } finally {
@@ -130,7 +148,7 @@ export class Captions {
     }
   }
 
-  at(time, charactersPerSecond = 14) {
+  at(time: number, charactersPerSecond = 14) {
     const cue = this.cues.findLast(item => item.text && item.ready <= time)
     if (!cue) return ''
 

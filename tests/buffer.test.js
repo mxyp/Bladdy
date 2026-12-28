@@ -1,6 +1,6 @@
-import test from 'node:test'
+import { test } from 'bun:test'
 import assert from 'node:assert/strict'
-import { FrameBuffer } from '../extension/buffer.js'
+import { FrameBuffer } from '../extension/buffer.ts'
 
 function frame(timestamp) {
   return { timestamp, visibleRect: { width: 2, height: 2 }, format: 'RGBA',
@@ -26,4 +26,23 @@ test('release capture frames even when full', async () => {
   await buffer.push(a, 0)
   await assert.rejects(buffer.push(b, 10), /Buffer full/)
   assert.ok(a.closed && b.closed)
+})
+
+test('one simulated hour at 25 fps keeps reusing the same 150 frame buffers', async () => {
+  const capacity = 150
+  const buffer = new FrameBuffer(6000, capacity * 16)
+  const allocations = new Set()
+  for (let i = 0; i < 3600 * 25; i++) {
+    const now = i * 40
+    const item = buffer.take(now)
+    if (i >= capacity) {
+      assert.equal(item.init.timestamp, i - capacity)
+      allocations.add(item.data)
+    }
+    await buffer.push(frame(i), now)
+  }
+  assert.equal(allocations.size, capacity)
+  assert.equal(buffer.bytes, buffer.limit)
+  assert.equal(buffer.queue.length, capacity)
+  assert.equal(buffer.skipped, 0)
 })

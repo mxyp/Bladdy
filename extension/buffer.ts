@@ -1,5 +1,5 @@
 // BT.601 limited range. Average chroma across each 2x2 block of opaque tab pixels.
-function toI420(src, dst, width, height, blueFirst) {
+function toI420(src: Uint8Array, dst: Uint8Array, width: number, height: number, blueFirst: boolean) {
   const size = width * height
   const red = blueFirst ? 2 : 0
   const blue = 2 - red
@@ -26,21 +26,25 @@ function toI420(src, dst, width, height, blueFirst) {
 
 // Reuse host memory. Retaining frames from the capture pool can stall capture.
 export class FrameBuffer {
-  constructor(delay, limit = 512 * 1024 ** 2) {
+  readonly delay: number
+  readonly limit: number
+  queue: { data: Uint8Array<ArrayBuffer>, due: number, init: VideoFrameBufferInit }[] = []
+  private pool: Uint8Array<ArrayBuffer>[] = []
+  private scratch?: Uint8Array<ArrayBuffer>
+  bytes = 0
+  skipped = 0
+
+  constructor(delay: number, limit = 512 * 1024 ** 2) {
     this.delay = delay
     this.limit = limit
-    this.queue = []
-    this.pool = []
-    this.bytes = 0
-    this.skipped = 0
   }
 
-  allocate(size) {
+  private allocate(size: number) {
     const data = this.pool.pop()
     if (data?.length === size) return data
     if (data) this.bytes -= data.length
     while (this.bytes + size > this.limit && this.pool.length) {
-      this.bytes -= this.pool.pop().length
+      this.bytes -= this.pool.pop()!.length
     }
     if (this.bytes + size > this.limit) {
       throw new Error('Buffer full. Reduce the delay or the source tab size, then restart.')
@@ -49,12 +53,12 @@ export class FrameBuffer {
     return new Uint8Array(size)
   }
 
-  async push(frame, now) {
+  async push(frame: VideoFrame, now: number) {
     try {
-      const { width, height } = frame.visibleRect
+      const { width, height } = frame.visibleRect!
       const format = frame.format || 'RGBA'
       const options = frame.format ? {} : { format }
-      const init = { format, codedWidth: width, codedHeight: height, timestamp: frame.timestamp }
+      const init: VideoFrameBufferInit = { format, codedWidth: width, codedHeight: height, timestamp: frame.timestamp }
       const size = frame.allocationSize(options)
       let data
       if (this.delay > 8000 && /^(RGB|BGR)[AX]$/.test(format) &&
@@ -76,7 +80,7 @@ export class FrameBuffer {
     }
   }
 
-  take(now) {
+  take(now: number) {
     let last
     while (this.queue.length && this.queue[0].due <= now) {
       if (last) {

@@ -1,9 +1,9 @@
-import test from 'node:test'
+import { test } from 'bun:test'
 import assert from 'node:assert/strict'
-import { Captions } from '../extension/captions.js'
-import { timedSubtitles } from '../extension/openrouter.js'
-import { Segmenter, profiles } from '../extension/speech.js'
-import { FrameBuffer } from '../extension/buffer.js'
+import { Captions } from '../extension/captions.ts'
+import { timedSubtitles } from '../extension/openrouter.ts'
+import { Segmenter, profiles } from '../extension/speech.ts'
+import { FrameBuffer } from '../extension/buffer.ts'
 
 test('Quality waits for 600 ms of silence or 15 seconds of speech', () => {
   const s = new Segmenter(profiles.quality)
@@ -50,7 +50,7 @@ test('long buffers convert opaque RGB and BGR to matching I420 red', async () =>
 })
 
 test('Quality uses two, three or four fixed lines within the supplied timestamps', async () => {
-  const { qualityStyles } = await import('../extension/captions.js')
+  const { qualityStyles } = await import('../extension/captions.ts')
   for (const style of Object.values(qualityStyles)) {
     const text = 'a'.repeat(style.characters)
     const c = new Captions(20000, () => 15000, async () => [

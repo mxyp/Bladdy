@@ -1,7 +1,7 @@
-import test from 'node:test'
+import { test } from 'bun:test'
 import assert from 'node:assert/strict'
-import { Captions, splitSubtitle } from '../extension/captions.js'
-import { Segmenter, profiles, wav } from '../extension/speech.js'
+import { Captions, splitSubtitle } from '../extension/captions.ts'
+import { Segmenter, profiles, wav } from '../extension/speech.ts'
 
 test('late replies do not replace the current cue', async () => {
   const replies = []
