@@ -7,10 +7,62 @@
 <header><strong>Bladdy <span>Sync</span></strong><small id="stats">Local preview · No uploads</small></header>
 <main>
   <canvas hidden></canvas>
+  <div id="notice" role="status"></div>
   <div id="status" role="status">Start to preview this tab with a delay.</div>
+  <div id="captions" dir="auto"><bdi id="stable"></bdi></div>
 </main>
+<section>
+  <label><input id="translate" type="checkbox"> Translate with OpenRouter</label>
+  <fieldset hidden>
+    <select id="source" aria-label="Source language"><option value="">Detect language</option></select>
+    → <select id="target" aria-label="Target language"></select>
+    <select id="model" aria-label="Audio model">
+      <option value="google/gemini-3.1-flash-lite">Gemini 3.1 Flash Lite</option>
+      <option value="google/gemini-3.8-flash">Gemini 3.8 Flash</option>
+      <option value="qwen/qwen3.8-omni-flash">Qwen3.8 Omni Flash</option>
+      <option value="openai/gpt-audio-mini">GPT Audio Mini</option>
+      <option value="">Custom model…</option>
+    </select>
+    <input id="custom" hidden aria-label="Custom model ID" placeholder="provider/model">
+    <select id="profile" aria-label="Translation profile">
+      <option value="natural">Natural</option>
+      <option value="quality">Quality</option>
+      <option value="fast">Fast</option>
+    </select>
+    <select id="preset" aria-label="Context">
+      <option value="">General</option>
+      <option>Political speech</option>
+      <option>News</option>
+      <option>Technology</option>
+    </select>
+    <input id="key" type="password" autocomplete="off" placeholder="OpenRouter API key" aria-label="OpenRouter API key">
+    <small>Start sends tab audio to OpenRouter and uses your credits. Key kept in this window only.</small>
+  </fieldset>
+  <div id="reading" hidden>Subtitle duration
+    <select id="qualityDuration" aria-label="Subtitle duration" hidden>
+      <option value="adaptive">Adaptive · 1.5–6 s</option>
+      <option value="longer" selected>Longer · 3–8 s</option>
+      <option value="extra">Extra long · 4–12 s</option>
+    </select>
+    <select id="speed" aria-label="Subtitle duration">
+      <option value="14">Adaptive</option>
+      <option value="10">Longer</option>
+      <option value="7">Extra long</option>
+    </select>
+  </div>
+</section>
 <footer>
-  <label>Delay <input type="range" min="0.5" max="5" step="0.25" value="2"> <output>2.00 s</output></label>
+  <label>Delay <input type="range" min="0.5" max="30" step="0.25" value="6"> <output>6.00 s</output></label>
+  <label>RAM limit <select id="memory">
+    <option value="512">512 MiB</option>
+    <option value="1024">1 GiB</option>
+    <option value="1536" selected>1.5 GiB</option>
+    <option value="2048">2 GiB</option>
+    <option value="4096">4 GiB</option>
+    <option value="6144">6 GiB</option>
+    <option value="8192">8 GiB</option>
+    <option value="12288">12 GiB</option>
+  </select></label>
   <button id="full" disabled>Fullscreen</button>
   <button id="toggle">Start</button>
 </footer>

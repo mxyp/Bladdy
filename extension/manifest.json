@@ -1,10 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Bladdy Sync",
-  "description": "Preview a tab with a configurable audio and video delay.",
+  "description": "Watch a delayed tab with optional translated subtitles from OpenRouter.",
   "version": "0.1.0",
   "minimum_chrome_version": "116",
   "permissions": ["tabCapture", "activeTab"],
+  "host_permissions": ["https://openrouter.ai/*"],
   "action": { "default_title": "Open Bladdy Sync for this tab" },
   "background": { "service_worker": "background.js" }
 }

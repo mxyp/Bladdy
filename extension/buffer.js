@@ -1,3 +1,29 @@
+// BT.601 limited range. Average chroma across each 2x2 block of opaque tab pixels.
+function toI420(src, dst, width, height, blueFirst) {
+  const size = width * height
+  const red = blueFirst ? 2 : 0
+  const blue = 2 - red
+  let u = size, v = size + size / 4
+  for (let y = 0; y < height; y += 2) {
+    for (let x = 0; x < width; x += 2) {
+      let r = 0, g = 0, b = 0
+      for (let row = y; row < y + 2; row++) {
+        const pos = row * width + x
+        for (let i = pos; i < pos + 2; i++) {
+          const offset = i * 4
+          const R = src[offset + red], G = src[offset + 1], B = src[offset + blue]
+          dst[i] = 16 + ((66 * R + 129 * G + 25 * B + 128) >> 8)
+          r += R
+          g += G
+          b += B
+        }
+      }
+      dst[u++] = 128 + ((-38 * r - 74 * g + 112 * b + 512) >> 10)
+      dst[v++] = 128 + ((112 * r - 94 * g - 18 * b + 512) >> 10)
+    }
+  }
+}
+
 // Reuse host memory. Retaining frames from the capture pool can stall capture.
 export class FrameBuffer {
   constructor(delay, limit = 512 * 1024 ** 2) {
@@ -25,14 +51,26 @@ export class FrameBuffer {
 
   async push(frame, now) {
     try {
-      const options = frame.format ? {} : { format: 'RGBA' }
-      const data = this.allocate(frame.allocationSize(options))
-      const layout = await frame.copyTo(data, options)
       const { width, height } = frame.visibleRect
-      this.queue.push({ data, due: now + this.delay, init: {
-        format: frame.format || 'RGBA', layout, codedWidth: width, codedHeight: height,
-        colorSpace: frame.format ? frame.colorSpace : undefined, timestamp: frame.timestamp
-      } })
+      const format = frame.format || 'RGBA'
+      const options = frame.format ? {} : { format }
+      const init = { format, codedWidth: width, codedHeight: height, timestamp: frame.timestamp }
+      const size = frame.allocationSize(options)
+      let data
+      if (this.delay > 8000 && /^(RGB|BGR)[AX]$/.test(format) &&
+          !(width % 2 || height % 2) && size === width * height * 4) {
+        if (this.scratch?.length !== size) this.scratch = new Uint8Array(size)
+        await frame.copyTo(this.scratch, options)
+        data = this.allocate(width * height * 1.5)
+        toI420(this.scratch, data, width, height, format.startsWith('B'))
+        init.format = 'I420'
+        init.colorSpace = { matrix: 'smpte170m', fullRange: false, primaries: 'bt709', transfer: 'bt709' }
+      } else {
+        data = this.allocate(size)
+        init.layout = await frame.copyTo(data, options)
+        if (frame.format) init.colorSpace = frame.colorSpace
+      }
+      this.queue.push({ data, due: now + this.delay, init })
     } finally {
       frame.close()
     }

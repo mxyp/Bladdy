@@ -14,3 +14,34 @@ button { border:0; border-radius:8px; padding:10px 18px; font:inherit; font-weig
 button:disabled { opacity:.45; cursor:default }
 #toggle { background:#80edce; color:#102820; min-width:90px }
 button:enabled:hover { filter:brightness(1.15) }
+body { grid-template-rows:auto minmax(0,1fr) auto auto }
+section { padding:12px 20px 0 }
+section label { width:fit-content; gap:6px }
+section input { width:auto }
+fieldset { border:0; margin:0; padding:8px 0 0 }
+select, #custom, #key { padding:6px; background:#282d37; border:1px solid #444956; color:inherit; border-radius:6px }
+fieldset small { display:block; margin-top:6px }
+#captions {
+  position:absolute; bottom:7%; left:0; right:0; text-align:center;
+  font:600 min(2.85vw, 46px)/1.35 system-ui; pointer-events:none;
+}
+#stable:not(:empty) {
+  display:inline-block; white-space:pre; background:#000c;
+  padding:.2em .5em; border-radius:.3em; vertical-align:bottom;
+}
+#reading[hidden] { display:none }
+#reading { margin-top:6px; font-size:14px }
+#custom { width:210px }
+fieldset:not([hidden]) { display:flex; flex-wrap:wrap; gap:6px; align-items:center; min-width:0 }
+fieldset small { margin:2px 0; width:100% }
+header small { overflow-wrap:anywhere }
+@media (max-width:780px) {
+  input[type=range] { width:110px }
+  footer, label { gap:8px }
+}
+
+#notice:not(:empty) {
+  position:absolute; top:12px; left:50%; transform:translateX(-50%);
+  width:max-content; max-width:90%; padding:6px 12px; text-align:center;
+  background:#16181eee; color:#ffda92; border-radius:6px; pointer-events:none;
+}
