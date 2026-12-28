@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bladdy · Sync</title>
+<link rel="stylesheet" href="player.css">
+<header><strong>Bladdy <span>Sync</span></strong><small id="stats">Local preview · No uploads</small></header>
+<main>
+  <canvas hidden></canvas>
+  <div id="status" role="status">Start to preview this tab with a delay.</div>
+</main>
+<footer>
+  <label>Delay <input type="range" min="0.5" max="5" step="0.25" value="2"> <output>2.00 s</output></label>
+  <button id="full" disabled>Fullscreen</button>
+  <button id="toggle">Start</button>
+</footer>
+<script type="module" src="player.js"></script>
+</html>
