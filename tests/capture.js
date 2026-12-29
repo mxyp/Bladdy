@@ -77,6 +77,33 @@ try {
   await player.waitForFunction(() => document.fullscreenElement?.contains(document.querySelector('canvas')))
   await player.click('#full')
   await player.waitForFunction(() => !document.fullscreenElement)
+  // Restart at once in the same window; the capture permission still applies.
+  await player.click('#toggle')
+  await player.click('#toggle')
+  await player.waitForSelector('canvas:visible').catch(async error => {
+    console.error(await player.innerText('body'))
+    throw error
+  })
+  // Another site revokes the permission until the icon is clicked again.
+  await player.click('#toggle')
+  await source.route('https://other.test/', route => route.fulfill({
+    contentType: 'text/html', body: '<body style="background:red">'
+  }))
+  await source.goto('https://other.test/')
+  await player.click('#toggle')
+  await player.waitForFunction(() => document.querySelector('#status').textContent.startsWith('Click the Bladdy icon'))
+    .catch(async error => {
+      console.error(await player.innerText('body'))
+      throw error
+    })
+  await source.bringToFront()
+  await session.send('Extensions.triggerAction', { id, targetId: targetInfo.targetId })
+  await player.waitForTimeout(500)
+  await player.click('#toggle')
+  await player.waitForSelector('canvas:visible').catch(async error => {
+    console.error(await player.innerText('body'))
+    throw error
+  })
   await source.close()
   await player.waitForSelector("canvas", { state: "hidden" })
   assert.match(await player.innerText('#status'), /stopped sharing/)

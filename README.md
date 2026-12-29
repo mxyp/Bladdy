@@ -16,7 +16,7 @@ If a release ZIP is unavailable, you can build from source with [Bun](https://bu
 
 1. Click the Bladdy toolbar icon on the video tab. Adjust the delay and RAM limit. For subtitles, enable **Captions with OpenRouter**, choose **Original language** or **Translate** (with a target language) and enter your [API key](https://openrouter.ai/keys).
 2. Press **Start Sync**. The popup closes and playback continues in a separate window. Keep the source tab open and use it to pause or seek.
-3. Use the toolbar for **Fullscreen** and **Stop**; in fullscreen it reappears when you move the pointer. With captions on, toggle **Controls** for subtitle adjustments (size, color, background opacity, vertical position and duration). Toggle **Stats** independently to see playback and caption details.
+3. Use the toolbar for **Fullscreen** and **Stop**; in fullscreen it reappears when you move the pointer. After stopping, press **Start** in the same window to resume with the same settings. If the source tab has moved to another page, click the Bladdy icon there first. With captions on, toggle **Controls** for subtitle adjustments (size, color, background opacity, vertical position and duration). Toggle **Stats** independently to see playback and caption details.
 
 Both modes use your OpenRouter credits. Bladdy remembers your mode and playback preferences locally. It does not save audio or transcripts. By default the API key lasts only for the session. **Remember key on this device** saves it in the extension’s local storage in plain text. Uncheck it to remove the saved copy.
 

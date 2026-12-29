@@ -25,6 +25,8 @@
   let fullscreen = $state(false)
   let idle = $state(false)
   let idleTimer: ReturnType<typeof setTimeout>
+  // Kept in memory so playback can restart after a stop.
+  let start = $state<(() => void) | undefined>()
   const running = $derived(!!stop)
 
   // In fullscreen the toolbar gets out of the way until the pointer moves.
@@ -65,44 +67,48 @@
     const ctx = canvas.getContext('2d', { alpha: false })!
     const measure = document.createElement('canvas').getContext('2d')!
     measure.font = '600 100px system-ui'
-    if (captionsEnabled) stats = 'OpenRouter · Waiting for speech'
-    stop = startPlayback({
-      seconds: prefs.delay,
-      memoryMiB: Number(prefs.memory),
-      profile: prefs.profile,
-      qualityDuration: () => prefs.qualityDuration,
-      speed: () => Number(prefs.speed),
-      translation: key ? {
-        key, model, preset: prefs.preset,
-        source: prefs.source && names.of(prefs.source)!,
-        target: prefs.mode === 'translate' ? names.of(prefs.target)! : undefined
-      } : undefined
-    }, {
-      measure: text => measure.measureText(text).width / 100,
-      frame(frame) {
-        if (canvas.width !== frame.displayWidth || canvas.height !== frame.displayHeight) {
-          canvas.width = frame.displayWidth
-          canvas.height = frame.displayHeight
-          ratio = frame.displayWidth / frame.displayHeight
+    start = () => {
+      status = 'Connecting…'
+      if (captionsEnabled) stats = 'OpenRouter · Waiting for speech'
+      stop = startPlayback({
+        seconds: prefs.delay,
+        memoryMiB: Number(prefs.memory),
+        profile: prefs.profile,
+        qualityDuration: () => prefs.qualityDuration,
+        speed: () => Number(prefs.speed),
+        translation: key ? {
+          key, model, preset: prefs.preset,
+          source: prefs.source && names.of(prefs.source)!,
+          target: prefs.mode === 'translate' ? names.of(prefs.target)! : undefined
+        } : undefined
+      }, {
+        measure: text => measure.measureText(text).width / 100,
+        frame(frame) {
+          if (canvas.width !== frame.displayWidth || canvas.height !== frame.displayHeight) {
+            canvas.width = frame.displayWidth
+            canvas.height = frame.displayHeight
+            ratio = frame.displayWidth / frame.displayHeight
+          }
+          ctx.drawImage(frame, 0, 0)
+          visible = true
+        },
+        status: text => status = text,
+        stats: text => stats = text,
+        notice: text => notice = text,
+        subtitle: text => subtitle = text,
+        stopped(message) {
+          stop = undefined
+          controls = false
+          visible = false
+          canvas.width = 0
+          notice = subtitle = ''
+          status = message
+          stats = localStats
+          if (document.fullscreenElement) void document.exitFullscreen()
         }
-        ctx.drawImage(frame, 0, 0)
-        visible = true
-      },
-      status: text => status = text,
-      stats: text => stats = text,
-      notice: text => notice = text,
-      subtitle: text => subtitle = text,
-      stopped(message) {
-        stop = undefined
-        controls = false
-        visible = false
-        canvas.width = 0
-        notice = subtitle = ''
-        status = message
-        stats = localStats
-        if (document.fullscreenElement) void document.exitFullscreen()
-      }
-    })
+      })
+    }
+    start()
   }
 </script>
 
@@ -119,7 +125,7 @@
         <button aria-controls="controls" aria-expanded={controls} disabled={!running} onclick={() => controls = !controls}>Controls</button>
       {/if}
       <button id="full" disabled={!visible} onclick={() => fullscreen ? document.exitFullscreen() : main.requestFullscreen()}>{fullscreen ? 'Exit fullscreen' : 'Fullscreen'}</button>
-      <button id="toggle" disabled={!running} onclick={() => stop?.()}>Stop</button>
+      <button id="toggle" disabled={!start} onclick={() => running ? stop?.() : start?.()}>{running ? 'Stop' : 'Start'}</button>
     </div>
     <aside id="stats" hidden={!showStats}>{stats}</aside>
   </header>
