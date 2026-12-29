@@ -1,13 +1,13 @@
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 
-const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, chromiumSandbox: true })
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, chromiumSandbox: true, args: ['--autoplay-policy=no-user-gesture-required'] })
 const server = Bun.serve({
   hostname: '127.0.0.1',
   port: 0,
   fetch(request) {
     const file = new URL(request.url).pathname.slice(1)
-    if (!/^(player\.html|pcm\.js|(?:assets|chunks)\/[\w.-]+\.(?:js|css))$/.test(file)) {
+    if (!/^((?:player|popup)\.html|pcm\.js|(?:assets|chunks)\/[\w.-]+\.(?:js|css))$/.test(file)) {
       return new Response(null, { status: 404 })
     }
     return new Response(Bun.file('.output/chrome-mv3/' + file))
@@ -15,11 +15,45 @@ const server = Bun.serve({
 })
 
 async function preview(quality) {
-  const page = await browser.newPage()
+  const context = await browser.newContext()
+  let page
+  let session
+  let settings = {}
+  async function popup() {
+    page = await context.newPage()
+    await page.goto(new URL('popup.html', server.url).href)
+  }
+  async function start() {
+    await page.click('#start')
+    assert.ok(session)
+    await page.close()
+    page = await context.newPage()
+    await page.addInitScript(values => Object.assign(window, values), settings)
+    await page.goto(new URL('player.html', server.url).href)
+    assert.ok(await page.isHidden('#controls'))
+    assert.ok(await page.isHidden('#stats'))
+    await page.click('[aria-controls=controls]')
+    assert.ok(await page.isVisible('#controls'))
+    assert.ok(await page.isHidden('#stats'))
+  }
   const errors = []
-  page.on('pageerror', error => errors.push(error.message))
+  context.on('weberror', event => errors.push(event.error().message))
   try {
-    await page.addInitScript(() => {
+    await context.exposeFunction('message', message => {
+      if (message.type === 'start') {
+        session = message.session
+        return true
+      }
+      if (message === 'session') {
+        const current = session
+        session = undefined
+        return current
+      }
+      return { id: 'test' }
+    })
+    await context.addInitScript(() => {
+      if (location.href === 'about:blank') return
+      window.close = () => {}
       // Observe the delayed signal without changing the playback graph.
       const createDelay = AudioContext.prototype.createDelay
       AudioContext.prototype.createDelay = function (max) {
@@ -56,12 +90,13 @@ async function preview(quality) {
           bytes: bytes.length, header: bytes.slice(0,4), auth: options.headers.Authorization
         }
         if (body.instructions.includes('JSON array')) {
-          const text = JSON.stringify([{start:0,end:2,text:'First'}, {start:2.5,end:5,text:'Second'}])
+          const text = JSON.stringify([{start:0,end:1.4,text:'We are'}, {start:1.4,end:2,text:'almost there.'}, {start:2.5,end:5,text:'Second'}])
           return Response.json({output:[{type:'message',content:[{type:'output_text',text}]}]})
         }
         return Response.json({output:[{type:'message',content:[{type:'output_text',text:'Oggi parliamo del futuro. Domani inizieremo a lavorare insieme per migliorare la vita di tutti.'}]}]})
       }
-      window.chrome.runtime = { sendMessage: async () => ({ id: 'test' }) }
+      window.chrome.runtime = { sendMessage: window.message }
+      window.chrome.tabs = { query: async () => [{ id: 1 }] }
       navigator.mediaDevices.getUserMedia = async () => {
         const canvas = document.createElement('canvas')
         canvas.width = window.width || 1920
@@ -87,7 +122,7 @@ async function preview(quality) {
         return window.source
       }
     })
-    await page.goto(new URL('player.html', server.url).href)
+    await popup()
     if (quality) {
       await page.check('#translate')
       await page.selectOption('#profile', 'quality')
@@ -98,11 +133,11 @@ async function preview(quality) {
       await page.selectOption('#model', 'google/gemini-3.8-flash')
       await page.fill('#key', 'test-key')
       assert.equal(await page.inputValue('[type=range]'), '20')
-      await page.click('#toggle')
+      await start()
       await page.waitForTimeout(3000)
       console.log(await page.innerText('#status'))
       assert.match(await page.innerText('#status'), /I420.*Estimated/)
-      await page.waitForFunction(() => document.querySelector('#stable').textContent === 'First', null, {timeout: 23000})
+      await page.waitForFunction(() => document.querySelector('#stable').textContent === 'We are almost there.', null, {timeout: 23000})
       assert.match(await page.evaluate(() => window.mock.instructions), /3 to 8 seconds per subtitle, up to 120 characters/)
       assert.equal(await page.evaluate(() => window.mock.bytes), 44 + 16000 * 2 * 15)
       await page.waitForFunction(() => document.querySelector('#stable').textContent === 'Second', null, {timeout:5000})
@@ -112,7 +147,7 @@ async function preview(quality) {
       await page.evaluate(() => window.releaseSource())
       return
     }
-    await page.click('#toggle')
+    await start()
     await page.waitForTimeout(1000)
     assert.equal(await page.isVisible('canvas'), false)
     assert.equal(await page.evaluate(() => window.hasAudio()), false)
@@ -125,6 +160,8 @@ async function preview(quality) {
     assert.ok(await page.evaluate(() => source.getTracks().every(t => t.readyState === 'ended')))
     await page.evaluate(() => window.releaseSource())
     assert.equal(await page.evaluate(() => !!window.mock), false)
+    await page.close()
+    await popup()
     await page.check('#translate')
     assert.equal(await page.inputValue('#profile'), 'natural')
     assert.equal(await page.inputValue('[type=range]'), '6')
@@ -137,7 +174,7 @@ async function preview(quality) {
     assert.ok(await page.isHidden('#custom'))
     await page.fill('#key', 'test-key')
     await page.selectOption('#target', 'it')
-    await page.click('#toggle')
+    await start()
     await page.waitForTimeout(600)
     assert.equal(await page.textContent('#stable'), '')
     assert.match(await page.textContent('#status'), /Estimated frame storage/)
@@ -161,17 +198,41 @@ async function preview(quality) {
     assert.equal(await page.inputValue('#speed'), '7')
     await page.waitForFunction(() => document.querySelector('#stable').textContent.startsWith('Domani'), null, {timeout: 5000})
     const second = await bounds()
+    assert.ok(await page.locator('#stable').evaluate(el => el.textContent.split('\n')[0].length > 42))
+    assert.ok(second.width <= page.viewportSize().width * 0.9 + 1)
+    await page.locator('#size').press('End')
+    assert.ok((await bounds()).width <= page.viewportSize().width * 0.9 + 1)
     assert.ok(second.height > first.height && second.height <= first.height * 2)
     assert.ok(Math.abs(first.y + first.height - second.y - second.height) < 1)
     assert.ok(second.x >= 0 && second.x + second.width <= page.viewportSize().width)
     await page.waitForFunction(() => document.querySelector('#stats').textContent.includes('1 missed'), null, {timeout: 6000})
     assert.match(await page.textContent('#notice'), /503/)
     assert.equal(await page.isVisible('canvas'), true)
+    await page.click('[aria-controls=stats]')
+    assert.ok(await page.isVisible('#stats'))
+    assert.ok(await page.isVisible('#controls'))
+    await page.click('[aria-controls=controls]')
+    assert.ok(await page.isVisible('#stats'))
+    assert.ok(await page.isHidden('#controls'))
+    await page.click('[aria-controls=controls]')
+    const size = () => page.locator('#captions').evaluate(el => parseFloat(getComputedStyle(el).fontSize))
+    const initialSize = await size()
+    await page.locator('#size').press('Home')
+    assert.ok(await size() < initialSize)
+    await page.locator('#opacity').press('Home')
+    await page.locator('#position').press('End')
+    await page.fill('#color', '#ff0000')
+    assert.equal(await page.locator('#stable').evaluate(el => getComputedStyle(el).color), 'rgb(255, 0, 0)')
+    assert.equal(await page.locator('#stable').evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)')
+    assert.ok(await page.locator('#captions').evaluate(el => parseFloat(getComputedStyle(el).bottom) === innerHeight * 0.75))
     await page.waitForFunction(() => window.requests >= 3, null, {timeout: 6500})
     await page.click('#toggle')
     await page.evaluate(() => window.releaseSource())
     assert.equal(await page.textContent('#stable'), '')
-    await page.uncheck('#translate')
+    await page.close()
+    await popup()
+    assert.ok(!await page.evaluate(() => JSON.stringify(localStorage).includes('test-key')))
+    assert.equal(await page.isChecked('#remember'), false)
     assert.equal(await page.inputValue('#key'), '')
     await page.check('#translate')
     await page.fill('#key', 'test-key')
@@ -189,10 +250,20 @@ async function preview(quality) {
     assert.equal(await page.inputValue('#target'), 'it')
     assert.equal(await page.inputValue('#speed'), '14')
     assert.equal(await page.inputValue('#profile'), 'natural')
+    await page.check('#translate')
+    await page.fill('#key', 'temporary-key')
+    await page.check('#remember')
+    await page.reload()
+    await page.check('#translate')
+    assert.equal(await page.inputValue('#key'), 'temporary-key')
+    await page.uncheck('#remember')
+    assert.ok(!await page.evaluate(() => JSON.stringify(localStorage).includes('temporary-key')))
+    await page.reload()
+    assert.equal(await page.inputValue('#key'), '')
     await page.locator('[type=range]').press('Home')
     for (const [width, height, fps] of [[640, 360, 24], [1280, 720, 60], [640, 480, 30]]) {
-      await page.evaluate(settings => { Object.assign(window, settings) }, { width, height, fps })
-      await page.click('#toggle')
+      settings = { width, height, fps }
+      await start()
       await page.waitForSelector('canvas:visible', { timeout: 5000 })
       assert.deepEqual(await page.locator('canvas').evaluate(c => [c.width, c.height]), [width, height])
       await page.click('#toggle')
@@ -200,9 +271,11 @@ async function preview(quality) {
       assert.ok(await page.evaluate(() => window.source.getTracks().every(t => t.readyState === 'ended')))
       assert.equal(await page.locator('canvas').evaluate(c => c.width), 0)
       await page.evaluate(() => window.releaseSource())
+      await page.close()
+      await popup()
     }
   } finally {
-    await page.close()
+    await context.close()
     assert.deepEqual(errors, [])
   }
 }

@@ -49,7 +49,7 @@ test('long buffers convert opaque RGB and BGR to matching I420 red', async () =>
   }
 })
 
-test('Quality uses two, three or four fixed lines within the supplied timestamps', async () => {
+test('Quality respects the maximum line count within the supplied timestamps', async () => {
   const { qualityStyles } = await import('../extension/captions.ts')
   for (const style of Object.values(qualityStyles)) {
     const text = 'a'.repeat(style.characters)
@@ -59,9 +59,26 @@ test('Quality uses two, three or four fixed lines within the supplied timestamps
     ], assert.fail)
     await c.submit({ start:0, end:15000, style })
     assert.equal(c.at(999), '')
-    assert.equal(c.at(1000).split('\n').length, style.lines)
+    assert.ok(c.at(1000).split('\n').length <= style.lines)
     assert.equal(c.at(5999).replaceAll('\n',''), text)
     assert.equal(c.at(6000), '')
     assert.equal(c.at(7000), 'Next')
   }
+})
+
+test('Quality joins nearby endings while keeping the next pause and timestamps', async () => {
+  const c = new Captions(20000, () => 15000, async () => [
+    { start: 1000, end: 3000, text: 'Siamo arrivati' },
+    { start: 3100, end: 4000, text: 'a destinazione.' },
+    { start: 5000, end: 6000, text: 'Ci vediamo' },
+    { start: 7000, end: 8000, text: 'a casa.' }
+  ], assert.fail)
+  await c.submit({ start: 0, end: 15000, style: { characters: 80, lines: 2 } })
+  assert.equal(c.at(999), '')
+  assert.equal(c.at(1000), 'Siamo arrivati a destinazione.')
+  assert.equal(c.at(3999), c.at(1000))
+  assert.equal(c.at(4000), '')
+  assert.equal(c.at(5000), 'Ci vediamo')
+  assert.equal(c.at(6500), '')
+  assert.equal(c.at(7000), 'a casa.')
 })

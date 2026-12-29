@@ -18,10 +18,11 @@ dependencies, Bun waits seven days after publication before selecting a release.
 The project uses Bun’s default list of trusted packages for install scripts.
 
 1. In Chrome 116 or later, open `chrome://extensions`, enable **Developer mode** and use **Load unpacked** to select the generated `.output/chrome-mv3/` directory.
-2. Click the Bladdy toolbar icon on the video tab. Press **Start** for a local preview, or enable **Translate with OpenRouter** and enter your [API key](https://openrouter.ai/keys) before starting.
-3. For translation, choose a target language and press **Start**. Keep the source tab open and use it to pause or seek.
+2. Click the Bladdy toolbar icon on the video tab. Adjust the delay and RAM limit. For translation, enable **Translate with OpenRouter**, choose a target language and enter your [API key](https://openrouter.ai/keys).
+3. Press **Start Sync**. The popup closes and playback continues in a separate window. Keep the source tab open and use it to pause or seek.
+4. Toggle **Controls** for fullscreen, stop and subtitle adjustments (size, color, background opacity, vertical position and duration). Toggle **Stats** independently to see playback and translation details.
 
-Translation uses your OpenRouter credits. The player remembers your settings locally. The key stays in the current window and is cleared when you turn translation off.
+Translation uses your OpenRouter credits. Bladdy remembers playback preferences locally. By default the API key lasts only for the session. **Remember key on this device** saves it in the extension’s local storage in plain text. Uncheck it to remove the saved copy.
 
 Bladdy detects the spoken language automatically. You can also select it manually, choose an audio model and set a context such as **Political speech** or **Technology** to guide terminology.
 

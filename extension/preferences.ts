@@ -73,3 +73,22 @@ export function loadPreferences() {
 export function savePreferences(values: ReturnType<typeof preferences>) {
   localStorage.setItem(storageKey, JSON.stringify({ ...values, delay: String(values.delay) }))
 }
+
+export interface Session {
+  prefs: ReturnType<typeof preferences>
+  key?: string
+}
+
+export const keyStorage = 'bladdy.openrouter'
+export const styleStorage = 'bladdy.subtitles'
+
+export function subtitleStyle(saved: Record<string, unknown> = {}) {
+  const within = (value: unknown, min: number, max: number, fallback: number) =>
+    typeof value === 'number' && value >= min && value <= max ? value : fallback
+  return {
+    size: within(saved.size, 60, 160, 100),
+    color: typeof saved.color === 'string' && /^#[a-f0-9]{6}$/i.test(saved.color) ? saved.color : '#ffffff',
+    opacity: within(saved.opacity, 0, 100, 80),
+    position: within(saved.position, 0, 75, 7)
+  }
+}

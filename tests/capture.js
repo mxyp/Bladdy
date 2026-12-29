@@ -30,22 +30,37 @@ try {
   const { targetInfos } = await session.send('Target.getTargets', { filter: [{ type: 'tab' }] })
   const targetInfo = targetInfos.find(target => target.url === source.url())
   assert.ok(targetInfo, JSON.stringify(targetInfos))
+  await session.send('Extensions.triggerAction', { id, targetId: targetInfo.targetId })
+  // Chrome exposes the toolbar popup as a separate DevTools target.
+  let popup
+  for (let i = 0; i < 50 && !popup; i++) {
+    await source.waitForTimeout(100)
+    popup = (await session.send('Target.getTargets')).targetInfos.find(t => t.url.endsWith('/popup.html'))
+  }
+  assert.ok(popup)
+  const { sessionId } = await session.send('Target.attachToTarget', { targetId: popup.targetId })
   const [player] = await Promise.all([
     context.waitForEvent('page', { timeout: 5000 }),
-    session.send('Extensions.triggerAction', { id, targetId: targetInfo.targetId })
+    session.send('Target.sendMessageToTarget', { sessionId, message: JSON.stringify({
+      id: 1, method: 'Runtime.evaluate', params: { expression: `{
+        const delay = document.querySelector('input[type=range]')
+        delay.value = '0.5'
+        delay.dispatchEvent(new Event('input'))
+        document.querySelector('#start').click()
+      }` }
+    }) })
   ])
-  player.setDefaultTimeout(6000)
+  player.setDefaultTimeout(9000)
   await player.waitForURL('chrome-extension://' + id + '/player.html?source=*')
-  await player.locator('[type=range]').press('Home')
-  await player.click('#toggle')
   await player.waitForSelector('canvas:visible').catch(async error => {
     console.error(await player.innerText('body'))
     throw error
   })
   assert.ok(await player.evaluate(() => document.querySelector('canvas')
     .getContext('2d').getImageData(100, 100, 1, 1).data[0] > 220))
+  assert.ok(!(await session.send("Target.getTargets")).targetInfos.some(t => t.targetId === popup.targetId))
   await source.close()
-  await player.waitForSelector('#toggle:text("Start")')
+  await player.waitForSelector("canvas", { state: "hidden" })
   assert.match(await player.innerText('#status'), /stopped sharing/)
   console.log('Tab capture and source shutdown passed')
 } finally {

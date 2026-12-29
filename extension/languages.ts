@@ -2,5 +2,5 @@ const codes = 'af sq ar az eu be bn bs bg ca zh hr cs da nl en et fi fr gl de el
 export const names = new Intl.DisplayNames(['en'], { type: 'language' })
 export const languages = codes.map(code => ({ code, name: names.of(code)! }))
   .sort((a, b) => a.name.localeCompare(b.name))
-const locale = navigator.language.split('-')[0]
+const locale = (navigator.language ?? 'en').split('-')[0]
 export const defaultTarget = codes.includes(locale) ? locale : 'en'

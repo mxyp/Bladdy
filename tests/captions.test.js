@@ -120,3 +120,52 @@ test('Fast cuts after 2.5 seconds of continuous speech', () => {
   for (let i=0; i<124; i++) assert.equal(s.push({start:i*20,data}), undefined)
   assert.equal(s.push({start:2480,data}).end,2500)
 })
+
+test('wide lines use up to 65 graphemes without changing page boundaries', () => {
+  const narrow = line => line.length * 0.4
+  const text = 'i'.repeat(84)
+  const [page] = splitSubtitle(text, narrow)
+  assert.equal(page.text, 'i'.repeat(65) + '\n' + 'i'.repeat(19))
+  assert.equal(page.length, 85)
+  assert.equal(splitSubtitle('i'.repeat(65), narrow, { characters: 80, lines: 2 })[0].text, 'i'.repeat(65))
+})
+
+test('a short ending fits back onto the same page without dropping words', () => {
+  const text = 'Dobbiamo trovare una soluzione a questo problema prima della fine della prossima settimana.'
+  const pages = splitSubtitle(text)
+  assert.equal(pages.length, 1)
+  assert.equal(pages[0].text.replaceAll('\n', ' '), text)
+  assert.ok(splitSubtitle(text, line => line.length).length > 1)
+})
+
+test('pending fragments join in source order even when the second reply arrives first', async () => {
+  const replies = []
+  const c = new Captions(6000, () => 4000, () => new Promise(resolve => replies.push(resolve)), assert.fail)
+  const first = c.submit({ start: 0, end: 3000 })
+  const second = c.submit({ start: 3000, end: 4000 })
+  replies[1]('a questo problema.')
+  await second
+  replies[0]('Cerchiamo una soluzione')
+  await first
+  assert.equal(c.at(-1), '')
+  assert.equal(c.at(0), 'Cerchiamo una soluzione a questo problema.')
+  assert.equal(c.at(3999), c.at(0))
+  assert.equal(c.at(4000), '')
+})
+
+test('keep visible text, independent replies, pauses and long continuations separate', async () => {
+  for (const [first, second, gap, visible] of [
+    ['Ne parliamo', 'più tardi.', 0, true],
+    ['Ne parliamo.', 'più tardi.', 0, false],
+    ['Ne parliamo', 'Va bene.', 0, false],
+    ['Ne parliamo', 'più tardi.', 500, false],
+    ['Ne parliamo', 'dopo la pausa pranzo.', 0, false]
+  ]) {
+    const c = new Captions(6000, () => 4000, async segment => segment.text, assert.fail)
+    await c.submit({ start: 0, end: 3000, text: first })
+    if (visible) assert.equal(c.at(0), first)
+    await c.submit({ start: 3000 + gap, end: 4000, text: second })
+    assert.equal(c.at(1000), first)
+    assert.equal(c.at(3000 + gap), second)
+  }
+})
