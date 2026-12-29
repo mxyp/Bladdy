@@ -54,3 +54,23 @@ test('rate limit honors Retry-After, bad credentials disable further calls', asy
   assert.match(warnings[0], /Rate limit/)
   assert.match(warnings[1], /disabled/)
 })
+
+test('stopping cancels in-flight requests and clears their timeout before restart', async () => {
+  jest.useFakeTimers()
+  const signals = []
+  const warnings = []
+  const hang = (_, { signal }) => new Promise((resolve, reject) => {
+    signals.push(signal)
+    signal.addEventListener('abort', () => reject(signal.reason))
+  })
+  const captions = new Captions(4000, () => 0, (_, context, signal) =>
+    send({}, 'fake', signal, hang), message => warnings.push(message))
+  const jobs = [0, 2500].map(start => captions.submit({ start, end: start + 2500 }))
+  assert.equal(signals.length, 2)
+  captions.close()
+  await Promise.all(jobs)
+  assert.ok(signals.every(signal => signal.aborted))
+  assert.equal(captions.pending, 0)
+  assert.equal(jest.getTimerCount(), 0)
+  assert.deepEqual(warnings, [])
+})

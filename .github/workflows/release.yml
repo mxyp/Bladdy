@@ -1,0 +1,61 @@
+name: Build extension ZIP
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    outputs:
+      archive: ${{ steps.version.outputs.archive }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - name: Check release tag and identify ZIP
+        id: version
+        run: |
+          version=$(bun -p 'require("./package.json").version')
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::Expected tag v$version for this package.json version"
+            exit 1
+          fi
+          echo "archive=bladdy-$version-chrome.zip" >> "$GITHUB_OUTPUT"
+      - run: bun ci
+      - run: bun run check
+      - run: bun test
+      - run: bun run zip
+      - uses: actions/upload-artifact@v7
+        with:
+          path: .output/${{ steps.version.outputs.archive }}
+          archive: false
+          if-no-files-found: error
+
+  publish:
+    needs: package
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.package.outputs.archive }}
+          skip-decompress: true
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCHIVE: ${{ needs.package.outputs.archive }}
+        run: |
+          unzip -t "$ARCHIVE"
+          gh release create "$GITHUB_REF_NAME" "$ARCHIVE" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "$GITHUB_REF_NAME" --generate-notes

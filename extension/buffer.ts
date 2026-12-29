@@ -29,6 +29,7 @@ export class FrameBuffer {
   readonly delay: number
   readonly limit: number
   queue: { data: Uint8Array<ArrayBuffer>, due: number, init: VideoFrameBufferInit }[] = []
+  private closed = false
   private pool: Uint8Array<ArrayBuffer>[] = []
   private scratch?: Uint8Array<ArrayBuffer>
   bytes = 0
@@ -37,6 +38,14 @@ export class FrameBuffer {
   constructor(delay: number, limit = 512 * 1024 ** 2) {
     this.delay = delay
     this.limit = limit
+  }
+
+  close() {
+    this.closed = true
+    this.queue.length = 0
+    this.pool.length = 0
+    this.scratch = undefined
+    this.bytes = 0
   }
 
   private allocate(size: number) {
@@ -55,6 +64,7 @@ export class FrameBuffer {
 
   async push(frame: VideoFrame, now: number) {
     try {
+      if (this.closed) return
       const { width, height } = frame.visibleRect!
       const format = frame.format || 'RGBA'
       const options = frame.format ? {} : { format }
@@ -65,6 +75,7 @@ export class FrameBuffer {
           !(width % 2 || height % 2) && size === width * height * 4) {
         if (this.scratch?.length !== size) this.scratch = new Uint8Array(size)
         await frame.copyTo(this.scratch, options)
+        if (this.closed) return
         data = this.allocate(width * height * 1.5)
         toI420(this.scratch, data, width, height, format.startsWith('B'))
         init.format = 'I420'
@@ -72,6 +83,7 @@ export class FrameBuffer {
       } else {
         data = this.allocate(size)
         init.layout = await frame.copyTo(data, options)
+        if (this.closed) return
         if (frame.format) init.colorSpace = frame.colorSpace
       }
       this.queue.push({ data, due: now + this.delay, init })

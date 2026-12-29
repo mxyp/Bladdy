@@ -1,3 +1,4 @@
+import { observePlayback, checkPlayback } from './soak.js'
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 
@@ -14,7 +15,7 @@ const server = Bun.serve({
   }
 })
 
-async function preview(quality) {
+async function preview(mode) {
   const context = await browser.newContext()
   let page
   let session
@@ -29,6 +30,7 @@ async function preview(quality) {
     await page.close()
     page = await context.newPage()
     await page.addInitScript(values => Object.assign(window, values), settings)
+    if (mode === 'soak') await page.addInitScript(observePlayback)
     await page.goto(new URL('player.html', server.url).href)
     assert.ok(await page.isHidden('#controls'))
     assert.ok(await page.isHidden('#stats'))
@@ -123,7 +125,16 @@ async function preview(quality) {
       }
     })
     await popup()
-    if (quality) {
+    if (mode === 'soak') {
+      settings = { width: 640, height: 360, fps: 30 }
+      await page.check('#captions')
+      await page.selectOption('#profile', 'fast')
+      await page.fill('#key', 'test-key')
+      await start()
+      await checkPlayback(page, Number(process.argv[3] ?? 300))
+      return
+    }
+    if (mode === 'quality') {
       await page.check('#captions')
       await page.selectOption('#mode', 'transcribe')
       await page.selectOption('#profile', 'quality')
@@ -288,9 +299,15 @@ async function preview(quality) {
 }
 
 try {
-  await preview(false)
-  await preview(true)
-  console.log('Preview and Quality passed')
+  console.log(process.platform, browser.version())
+  if (process.argv[2] === '--soak') {
+    await preview('soak')
+    console.log('Extended playback passed')
+  } else {
+    await preview('natural')
+    await preview('quality')
+    console.log('Preview and Quality passed')
+  }
 } finally {
   server.stop(true)
   await browser.close()

@@ -7,6 +7,9 @@
   "scripts": {
     "dev": "bun --bun wxt",
     "build": "bun --bun wxt build",
+    "zip": "bun --bun wxt zip",
+    "test:release": "bun run zip && bun tests/capture.js --zip",
+    "test:soak": "bun run build && bun tests/preview.js --soak",
     "check": "bun --bun wxt prepare && bun --bun svelte-check --tsconfig ./tsconfig.json",
     "test:preview": "bun run build && bun tests/preview.js && bun tests/capture.js"
   },

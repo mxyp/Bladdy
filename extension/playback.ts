@@ -43,6 +43,7 @@ export function startPlayback(options: PlaybackOptions, events: PlayerEvents) {
     if (stopped) return
     stopped = true
     clearTimeout(noticeTimer)
+    buffer.close()
     captions?.close()
     pcm?.port.close()
     pcm?.disconnect()

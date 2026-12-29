@@ -46,3 +46,19 @@ test('one simulated hour at 25 fps keeps reusing the same 150 frame buffers', as
   assert.equal(buffer.queue.length, capacity)
   assert.equal(buffer.skipped, 0)
 })
+
+test('stop releases queued and pooled storage even during a frame copy', async () => {
+  for (const delay of [4000, 20000]) {
+    const buffer = new FrameBuffer(delay)
+    for (const i of [1, 2, 3]) await buffer.push(frame(i), i)
+    buffer.take(delay + 2)
+    const pending = frame(4)
+    const copy = buffer.push(pending, 4)
+    buffer.close()
+    await copy
+    assert.ok(pending.closed)
+    assert.equal(buffer.bytes, 0)
+    assert.equal(buffer.queue.length, 0)
+    assert.equal(buffer.take(Infinity), undefined)
+  }
+})

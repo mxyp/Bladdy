@@ -1,6 +1,9 @@
 import { chromium } from 'playwright-core'
 import assert from 'node:assert/strict'
 import { resolve } from 'node:path'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { version } from '../package.json'
 
 const context = await chromium.launchPersistentContext('', {
   executablePath: process.env.CHROME_PATH,
@@ -8,9 +11,20 @@ const context = await chromium.launchPersistentContext('', {
   ignoreDefaultArgs: ['--disable-extensions'],
   args: ['--enable-unsafe-extension-debugging']
 })
+let extracted
 try {
+  if (process.argv.includes('--zip')) {
+    extracted = await mkdtemp(resolve(tmpdir(), 'bladdy-release-'))
+    const archive = resolve('.output', 'bladdy-' + version + '-chrome.zip')
+    await Bun.$`unzip -q ${archive} -d ${extracted}`
+    const manifest = await Bun.file(resolve(extracted, 'manifest.json')).json()
+    assert.equal(manifest.version, version)
+    assert.equal(manifest.manifest_version, 3)
+    console.log('Testing extracted archive', archive)
+  }
+  console.log(process.platform, context.browser().version())
   const session = await context.browser().newBrowserCDPSession()
-  const { id } = await session.send('Extensions.loadUnpacked', { path: resolve('.output/chrome-mv3') })
+  const { id } = await session.send('Extensions.loadUnpacked', { path: extracted ?? resolve('.output/chrome-mv3') })
   const source = context.pages()[0]
   await source.route('https://bladdy.test/', route => route.fulfill({
     contentType: 'text/html',
@@ -59,10 +73,16 @@ try {
   assert.ok(await player.evaluate(() => document.querySelector('canvas')
     .getContext('2d').getImageData(100, 100, 1, 1).data[0] > 220))
   assert.ok(!(await session.send("Target.getTargets")).targetInfos.some(t => t.targetId === popup.targetId))
+  await player.click('[aria-controls=controls]')
+  await player.click('#full')
+  await player.waitForFunction(() => document.fullscreenElement?.contains(document.querySelector('canvas')))
+  await player.click('#full')
+  await player.waitForFunction(() => !document.fullscreenElement)
   await source.close()
   await player.waitForSelector("canvas", { state: "hidden" })
   assert.match(await player.innerText('#status'), /stopped sharing/)
-  console.log('Tab capture and source shutdown passed')
+  console.log('Tab capture, fullscreen and source shutdown passed')
 } finally {
   await context.close()
+  if (extracted) await rm(extracted, { recursive: true, force: true })
 }
