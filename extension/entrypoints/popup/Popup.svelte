@@ -6,7 +6,7 @@
 
   let prefs = $state(preferences())
   let status = $state('')
-  let translate = $state(false)
+  let captionsEnabled = $state(false)
   let key = $state('')
   let remember = $state(false)
   let starting = $state(false)
@@ -37,11 +37,11 @@
 
 
   async function start() {
-    if (translate && !/^[a-zA-Z0-9._~-]+$/.test(key.trim())) {
+    if (captionsEnabled && !/^[a-zA-Z0-9._~-]+$/.test(key.trim())) {
       status = 'Enter a valid OpenRouter API key.'
       return
     }
-    if (translate && !prefs.model && !prefs.custom.trim()) {
+    if (captionsEnabled && !prefs.model && !prefs.custom.trim()) {
       status = 'Choose an audio model.'
       return
     }
@@ -49,7 +49,7 @@
     try {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
       const opened = await chrome.runtime.sendMessage({
-        type: 'start', source: tab.id, session: { prefs, key: translate ? key.trim() : undefined }
+        type: 'start', source: tab.id, session: { prefs, key: captionsEnabled ? key.trim() : undefined }
       })
       if (!opened) throw new Error()
       window.close()
@@ -68,17 +68,24 @@
 {/snippet}
 
 <section>
-  <label><input id="translate" type="checkbox" bind:checked={translate} onchange={() => { if (!remember) key = '' }}> Translate with OpenRouter</label>
-  <fieldset hidden={!translate}>
-    <select id="source" bind:value={prefs.source} aria-label="Source language"><option value="">Detect language</option>{@render languageOptions()}</select>
-    <select id="target" bind:value={prefs.target} aria-label="Target language">{@render languageOptions()}</select>
+  <label><input id="captions" type="checkbox" bind:checked={captionsEnabled} onchange={() => { if (!remember) key = '' }}> Captions with OpenRouter</label>
+  <fieldset hidden={!captionsEnabled}>
+    <select class="wide" id="mode" bind:value={prefs.mode} aria-label="Caption mode">
+      {#each choices.mode as [value, label]}
+        <option {value}>{label}</option>
+      {/each}
+    </select>
+    <select class={{ wide: prefs.mode === 'transcribe' }} id="source" bind:value={prefs.source} aria-label="Source language"><option value="">Detect language</option>{@render languageOptions()}</select>
+    {#if prefs.mode === 'translate'}
+      <select id="target" bind:value={prefs.target} aria-label="Target language">{@render languageOptions()}</select>
+    {/if}
     <select id="model" bind:value={prefs.model} aria-label="Audio model">
       {#each choices.model as [value, label]}
         <option {value}>{label}</option>
       {/each}
     </select>
     <input id="custom" hidden={!!prefs.model} bind:value={prefs.custom} aria-label="Custom model ID" placeholder="provider/model">
-    <select id="profile" onchange={changeProfile} bind:value={prefs.profile} aria-label="Translation profile">
+    <select id="profile" onchange={changeProfile} bind:value={prefs.profile} aria-label="Caption profile">
       {#each choices.profile as [value, label]}
         <option {value}>{label}</option>
       {/each}
@@ -92,7 +99,7 @@
     <label class="wide"><input id="remember" type="checkbox" bind:checked={remember}> Remember key on this device</label>
     <small>Start Sync sends tab audio to OpenRouter and uses your credits.</small>
   </fieldset>
-  <div id="reading" hidden={!translate}><span>Subtitle duration</span>
+  <div id="reading" hidden={!captionsEnabled}><span>Subtitle duration</span>
     <Duration bind:prefs />
   </div>
 </section>

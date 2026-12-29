@@ -98,7 +98,7 @@ export function startPlayback(options: PlaybackOptions, events: PlayerEvents) {
       }
       pcm.onprocessorerror = () => {
         scheduler.close()
-        notify('Audio conversion failed. Restart to resume translation.', true)
+        notify('Audio conversion failed. Restart to resume captions.', true)
       }
       input.connect(pcm)
     }

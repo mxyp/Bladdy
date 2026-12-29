@@ -124,7 +124,7 @@ export class Captions {
     if (signal.aborted) return
     if (this.clock() < this.resumeAt || this.pending >= 3) {
       this.missed++
-      if (this.pending >= 3) this.notify('Translation queue full. Skipping this segment.')
+      if (this.pending >= 3) this.notify('Caption queue full. Skipping this segment.')
       return
     }
     const context = this.cues.filter(cue => cue.text).slice(-5).map(cue => cue.text)
@@ -188,7 +188,7 @@ export class Captions {
       this.missed++
       if ('permanent' in error && error.permanent) {
         this.close()
-        this.notify(error.message + ' Translation disabled until restart.', true)
+        this.notify(error.message + ' Captions disabled until restart.', true)
       } else {
         if ('cooldown' in error && typeof error.cooldown === 'number') this.resumeAt = this.clock() + Math.max(1000, error.cooldown)
         this.notify(error.message + ' Skipping this segment.')

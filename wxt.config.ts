@@ -5,7 +5,7 @@ export default defineConfig({
   modules: ['@wxt-dev/module-svelte'],
   manifest: {
     "name": "Bladdy Sync",
-    "description": "Watch a delayed tab with optional translated subtitles from OpenRouter.",
+    "description": "Watch a delayed tab with optional original-language or translated subtitles from OpenRouter.",
     "minimum_chrome_version": "116",
     "permissions": [
       "tabCapture",

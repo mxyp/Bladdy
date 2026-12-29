@@ -1,6 +1,6 @@
 # Bladdy
 
-Bladdy translates videos and livestreams in Chromium browsers. It plays the selected tab in a separate window, delaying audio and video together so subtitles can appear in sync with the speaker.
+Bladdy captions videos and livestreams in Chromium browsers. It plays the selected tab in a separate window, delaying audio and video together so subtitles can appear in sync with the speaker.
 
 Audio is processed through OpenRouter using your own API key. Video stays local.
 
@@ -18,11 +18,11 @@ dependencies, Bun waits seven days after publication before selecting a release.
 The project uses Bun’s default list of trusted packages for install scripts.
 
 1. In Chrome 116 or later, open `chrome://extensions`, enable **Developer mode** and use **Load unpacked** to select the generated `.output/chrome-mv3/` directory.
-2. Click the Bladdy toolbar icon on the video tab. Adjust the delay and RAM limit. For translation, enable **Translate with OpenRouter**, choose a target language and enter your [API key](https://openrouter.ai/keys).
+2. Click the Bladdy toolbar icon on the video tab. Adjust the delay and RAM limit. For subtitles, enable **Captions with OpenRouter**, choose **Original language** or **Translate** (with a target language) and enter your [API key](https://openrouter.ai/keys).
 3. Press **Start Sync**. The popup closes and playback continues in a separate window. Keep the source tab open and use it to pause or seek.
-4. Toggle **Controls** for fullscreen, stop and subtitle adjustments (size, color, background opacity, vertical position and duration). Toggle **Stats** independently to see playback and translation details.
+4. Toggle **Controls** for fullscreen, stop and subtitle adjustments (size, color, background opacity, vertical position and duration). Toggle **Stats** independently to see playback and caption details.
 
-Translation uses your OpenRouter credits. Bladdy remembers playback preferences locally. By default the API key lasts only for the session. **Remember key on this device** saves it in the extension’s local storage in plain text. Uncheck it to remove the saved copy.
+Both modes use your OpenRouter credits. Bladdy remembers your mode and playback preferences locally. It does not save audio or transcripts. By default the API key lasts only for the session. **Remember key on this device** saves it in the extension’s local storage in plain text. Uncheck it to remove the saved copy.
 
 Bladdy detects the spoken language automatically. You can also select it manually, choose an audio model and set a context such as **Political speech** or **Technology** to guide terminology.
 

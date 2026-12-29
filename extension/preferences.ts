@@ -1,6 +1,10 @@
 import { defaultTarget, languages } from './languages.ts'
 
 export const choices = {
+  mode: [
+    ['translate', 'Translate'],
+    ['transcribe', 'Original language']
+  ],
   model: [
     ['google/gemini-3.1-flash-lite', 'Gemini 3.1 Flash Lite'],
     ['google/gemini-3.8-flash', 'Gemini 3.8 Flash'],
@@ -53,6 +57,7 @@ export function preferences(saved: Record<string, unknown> = {}) {
     languages.find(({ code }) => code === value)?.code ?? fallback
   const delay = Number(saved.delay)
   return {
+    mode: choice('mode', saved.mode),
     source: language(saved.source, ''),
     target: language(saved.target, defaultTarget),
     model: choice('model', saved.model),
@@ -71,7 +76,7 @@ export function loadPreferences() {
 }
 
 export function savePreferences(values: ReturnType<typeof preferences>) {
-  localStorage.setItem(storageKey, JSON.stringify({ ...values, delay: String(values.delay) }))
+  localStorage.setItem(storageKey, JSON.stringify({ ...preferences(values), delay: String(values.delay) }))
 }
 
 export interface Session {

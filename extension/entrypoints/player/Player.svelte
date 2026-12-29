@@ -14,7 +14,7 @@
   let notice = $state('')
   let subtitle = $state('')
   let visible = $state(false)
-  let translate = $state(false)
+  let captionsEnabled = $state(false)
   let barHeight = $state(0)
   let controls = $state(false)
   let showStats = $state(false)
@@ -48,12 +48,12 @@
     }
     prefs = session.prefs
     const key = session.key
-    translate = !!key
+    captionsEnabled = !!key
     const model = prefs.model || prefs.custom.trim()
     const ctx = canvas.getContext('2d', { alpha: false })!
     const measure = document.createElement('canvas').getContext('2d')!
     measure.font = '600 100px system-ui'
-    if (translate) stats = 'OpenRouter · Waiting for speech'
+    if (captionsEnabled) stats = 'OpenRouter · Waiting for speech'
     stop = startPlayback({
       seconds: prefs.delay,
       memoryMiB: Number(prefs.memory),
@@ -63,7 +63,7 @@
       translation: key ? {
         key, model, preset: prefs.preset,
         source: prefs.source && names.of(prefs.source)!,
-        target: names.of(prefs.target)!
+        target: prefs.mode === 'translate' ? names.of(prefs.target)! : undefined
       } : undefined
     }, {
       measure: text => measure.measureText(text).width / 100,
@@ -109,7 +109,7 @@
   <aside id="stats" hidden={!showStats}>{stats}</aside>
   <div id="notice" role="status">{notice}</div>
   <footer bind:offsetHeight={barHeight} id="controls" hidden={!controls}>
-    {#if translate}
+    {#if captionsEnabled}
       <label>Size <input id="size" type="range" min="60" max="160" step="5" bind:value={style.size}></label>
       <label>Color <input id="color" type="color" bind:value={style.color}></label>
       <label>Background <input id="opacity" type="range" min="0" max="100" bind:value={style.opacity}></label>
