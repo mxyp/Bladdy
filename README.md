@@ -33,7 +33,3 @@ Bladdy detects the spoken language automatically. You can also select it manuall
 **Quality** uses model-generated timestamps to split longer passages into subtitles. **Subtitle duration** controls how much speech the model groups together. The default, **Longer**, targets 3–8 seconds and up to three lines. In Fast and Natural, the same control adjusts reading time locally.
 
 If **Late** keeps rising, increase the playback delay before restarting. Longer delays use more RAM. At 1080p and 30 fps, a 20-second buffer uses about 1.74 GiB. Check the estimate during buffering if the player hits your memory limit.
-
-## License
-
-[MIT](LICENSE)
