@@ -27,6 +27,7 @@ async function preview(mode) {
   async function start() {
     await page.click('#start')
     assert.ok(session)
+    const captions = !!session.key
     await page.close()
     page = await context.newPage()
     await page.addInitScript(values => Object.assign(window, values), settings)
@@ -34,6 +35,11 @@ async function preview(mode) {
     await page.goto(new URL('player.html', server.url).href)
     assert.ok(await page.isHidden('#controls'))
     assert.ok(await page.isHidden('#stats'))
+    // Subtitle controls exist only when the session has captions.
+    if (!captions) {
+      assert.equal(await page.locator('[aria-controls=controls]').count(), 0)
+      return
+    }
     await page.click('[aria-controls=controls]')
     assert.ok(await page.isVisible('#controls'))
     assert.ok(await page.isHidden('#stats'))
@@ -237,7 +243,7 @@ async function preview(mode) {
     await page.fill('#color', '#ff0000')
     assert.equal(await page.locator('#stable').evaluate(el => getComputedStyle(el).color), 'rgb(255, 0, 0)')
     assert.equal(await page.locator('#stable').evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)')
-    assert.ok(await page.locator('#captions').evaluate(el => parseFloat(getComputedStyle(el).bottom) === innerHeight * 0.75))
+    assert.ok(await page.locator('#captions').evaluate(el => Math.abs(parseFloat(getComputedStyle(el).bottom) - el.parentElement.clientHeight * 0.75) < 1))
     await page.waitForFunction(() => window.requests >= 3, null, {timeout: 6500})
     await page.click('#toggle')
     await page.evaluate(() => window.releaseSource())

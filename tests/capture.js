@@ -73,7 +73,6 @@ try {
   assert.ok(await player.evaluate(() => document.querySelector('canvas')
     .getContext('2d').getImageData(100, 100, 1, 1).data[0] > 220))
   assert.ok(!(await session.send("Target.getTargets")).targetInfos.some(t => t.targetId === popup.targetId))
-  await player.click('[aria-controls=controls]')
   await player.click('#full')
   await player.waitForFunction(() => document.fullscreenElement?.contains(document.querySelector('canvas')))
   await player.click('#full')

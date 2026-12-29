@@ -1,22 +1,42 @@
-* { box-sizing:border-box }
-body { margin:0; color:#f6f7fa; font:14px system-ui; color-scheme:dark; accent-color:#80edce }
-main { height:100dvh; position:relative; background:#050609; display:grid; place-items:center }
-canvas { position:absolute; width:100%; height:100%; object-fit:contain }
-#status { position:relative; color:#c0c6d2; text-align:center; padding:24px }
-header, footer:not([hidden]), label { display:flex; align-items:center; gap:8px }
-header { position:absolute; top:12px; right:12px }
-button, select { border:1px solid #ffffff24; border-radius:8px; padding:8px 12px; font:inherit; font-weight:600; background:#222731dc; color:inherit; cursor:pointer }
-button:disabled { opacity:.45; cursor:default }
-button[aria-expanded=true], #toggle { background:#80edce; color:#102820 }
-button:enabled:hover { filter:brightness(1.2) }
-aside, footer, #notice:not(:empty) { position:absolute; background:#14161bef; border-radius:10px; padding:10px 14px; max-width:96% }
-aside { top:58px; right:12px; overflow-wrap:anywhere; font-variant-numeric:tabular-nums }
-footer { bottom:12px; justify-content:center; flex-wrap:wrap; font-size:13px }
-input { width:clamp(54px,7vw,100px); margin:0 }
-input[type=color] { width:30px }
-#captions { position:absolute; left:0; right:0; text-align:center; font-weight:600; line-height:1.35; pointer-events:none }
+body { background:var(--page); color:var(--ink); color-scheme:light }
+main { height:100dvh; position:relative; display:flex; flex-direction:column; background:var(--page) }
+.mast { padding:8px 16px; background:var(--paper) }
+.band { display:flex; align-items:center; gap:8px; padding:6px 16px; background:var(--deep); color:var(--paper) }
+.band button { padding:4px 10px; border-color:#66918b; background:none; color:inherit; font-size:13px }
+.band button:enabled:hover { background:#245650 }
+.band button[aria-expanded=true] { border-color:currentColor; color:var(--peach-text) }
+.band #toggle { color:#ffd2bc }
+#state { display:flex; align-items:center; gap:7px; margin-right:auto; font-size:13px; font-weight:600 }
+#state::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--edge) }
+#state[data-state=playing]::before { background:#83dfad }
+#state[data-state=buffering]::before { background:var(--peach-text) }
+#stats { padding:7px 16px; border-bottom:1px solid var(--line); border-left:3px solid #b35436; background:var(--panel); color:var(--muted); font-size:13px; overflow-wrap:anywhere }
+/* Sits over the masthead so a passing warning never resizes the video. */
+#notice:not(:empty) { position:absolute; z-index:1; top:8px; right:16px; max-width:calc(100% - 240px); padding:6px 12px; border-radius:3px; background:var(--notice); color:var(--notice-text); font-size:13px; pointer-events:none }
+.stage { flex:1; min-height:0; margin:12px; display:grid; place-items:center; container-type:size }
+.screen {
+  position:relative; width:min(100cqw, 100cqh * var(--ratio)); aspect-ratio:var(--ratio); container-type:inline-size;
+  display:grid; place-items:center; background:var(--panel); outline:1px solid var(--edge)
+}
+canvas { position:absolute; inset:0; width:100%; height:100% }
+#status { padding:24px; color:var(--muted); font-size:15px; text-align:center }
+#captions { position:absolute; left:0; right:0; text-align:center; font-family:system-ui; font-weight:600; line-height:1.35; pointer-events:none }
 #stable:not(:empty) {
   display:inline-block; white-space:pre-wrap; overflow-wrap:anywhere; max-width:90%;
   padding:.2em .5em; border-radius:.3em; vertical-align:bottom; text-shadow:0 1px 3px #0009
 }
-#notice:not(:empty) { top:12px; left:12px; max-width:calc(100% - 210px); color:#ffda92; pointer-events:none }
+footer:not([hidden]) { display:flex; align-items:end; gap:10px 20px; flex-wrap:wrap; padding:10px 16px 12px; border-top:1px solid var(--edge); background:var(--paper) }
+footer .field { flex:1 1 110px }
+footer .field:has([type=color]) { flex:0 0 auto }
+footer input { height:30px }
+footer input[type=color] { width:44px; padding:2px; border:1px solid var(--edge); border-radius:3px; background:#fff }
+
+.fullscreen { background:#000 }
+.fullscreen .mast { display:none }
+.fullscreen header { position:absolute; z-index:1; inset:0 0 auto; transition:opacity .2s }
+.fullscreen.idle { cursor:none }
+.fullscreen.idle header:not(:hover, :has(:focus-visible)) { opacity:0 }
+.fullscreen .stage { margin:0 }
+.fullscreen .screen { background:none; outline:none }
+.fullscreen footer { position:absolute; z-index:1; bottom:12px; left:50%; width:min(820px, 96%); translate:-50%; border:1px solid var(--edge); border-radius:5px }
+.fullscreen #notice { top:88px }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Brand from '../../Brand.svelte'
   import Duration from '../../Duration.svelte'
   import { profiles } from '../../speech.ts'
   import { languages } from '../../languages.ts'
@@ -60,56 +61,59 @@
   }
 </script>
 
-<header>Bladdy <span>Sync</span></header>
+<header><Brand /></header>
 {#snippet languageOptions()}
   {#each languages as { code, name }}
     <option value={code}>{name}</option>
   {/each}
 {/snippet}
+{#snippet options(list: readonly (readonly [string, string])[])}
+  {#each list as [value, label]}
+    <option {value}>{label}</option>
+  {/each}
+{/snippet}
 
-<section>
-  <label><input id="captions" type="checkbox" bind:checked={captionsEnabled} onchange={() => { if (!remember) key = '' }}> Captions with OpenRouter</label>
-  <fieldset hidden={!captionsEnabled}>
-    <select class="wide" id="mode" bind:value={prefs.mode} aria-label="Caption mode">
-      {#each choices.mode as [value, label]}
-        <option {value}>{label}</option>
-      {/each}
-    </select>
-    <select class={{ wide: prefs.mode === 'transcribe' }} id="source" bind:value={prefs.source} aria-label="Source language"><option value="">Detect language</option>{@render languageOptions()}</select>
+<label class="band"><input id="captions" type="checkbox" bind:checked={captionsEnabled} onchange={() => { if (!remember) key = '' }}> Captions with OpenRouter</label>
+<main>
+  <fieldset hidden={!captionsEnabled} aria-label="Caption settings">
+    <label class="field">Mode
+      <select id="mode" bind:value={prefs.mode}>{@render options(choices.mode)}</select>
+    </label>
+    <label class="field">Audio model
+      <select id="model" bind:value={prefs.model}>{@render options(choices.model)}</select>
+    </label>
+    <label class="field wide" hidden={!!prefs.model}>Custom model ID
+      <input id="custom" bind:value={prefs.custom} placeholder="provider/model">
+    </label>
+    <label class={['field', prefs.mode === 'transcribe' && 'wide']}>Source language
+      <select id="source" bind:value={prefs.source}><option value="">Detect language</option>{@render languageOptions()}</select>
+    </label>
     {#if prefs.mode === 'translate'}
-      <select id="target" bind:value={prefs.target} aria-label="Target language">{@render languageOptions()}</select>
+      <label class="field">Target language
+        <select id="target" bind:value={prefs.target}>{@render languageOptions()}</select>
+      </label>
     {/if}
-    <select id="model" bind:value={prefs.model} aria-label="Audio model">
-      {#each choices.model as [value, label]}
-        <option {value}>{label}</option>
-      {/each}
-    </select>
-    <input id="custom" hidden={!!prefs.model} bind:value={prefs.custom} aria-label="Custom model ID" placeholder="provider/model">
-    <select id="profile" onchange={changeProfile} bind:value={prefs.profile} aria-label="Caption profile">
-      {#each choices.profile as [value, label]}
-        <option {value}>{label}</option>
-      {/each}
-    </select>
-    <select id="preset" bind:value={prefs.preset} aria-label="Context">
-      {#each choices.preset as [value, label]}
-        <option {value}>{label}</option>
-      {/each}
-    </select>
-    <input id="key" bind:value={key} type="password" autocomplete="off" placeholder="OpenRouter API key" aria-label="OpenRouter API key">
-    <label class="wide"><input id="remember" type="checkbox" bind:checked={remember}> Remember key on this device</label>
+    <label class="field">Profile
+      <select id="profile" onchange={changeProfile} bind:value={prefs.profile}>{@render options(choices.profile)}</select>
+    </label>
+    <div class="field"><span>Subtitle duration</span>
+      <Duration bind:prefs />
+    </div>
+    <label class="field">Context
+      <select id="preset" bind:value={prefs.preset}>{@render options(choices.preset)}</select>
+    </label>
+    <label class="field">OpenRouter API key
+      <input id="key" bind:value={key} type="password" autocomplete="off">
+    </label>
+    <label class="check wide"><input id="remember" type="checkbox" bind:checked={remember}> Remember key on this device</label>
     <small>Start Sync sends tab audio to OpenRouter and uses your credits.</small>
   </fieldset>
-  <div id="reading" hidden={!captionsEnabled}><span>Subtitle duration</span>
-    <Duration bind:prefs />
+  <div class="panel">
+    <label class="row"><span>Delay</span> <input type="range" min="0.5" max="30" step="0.25" bind:value={prefs.delay}> <output>{prefs.delay.toFixed(2)} s</output></label>
+    <label class="row"><span>RAM limit</span> <select id="memory" bind:value={prefs.memory}>{@render options(choices.memory)}</select></label>
   </div>
-</section>
-<footer>
-  <label>Delay <input type="range" min="0.5" max="30" step="0.25" bind:value={prefs.delay}> <output>{prefs.delay.toFixed(2)} s</output></label>
-  <label>RAM limit <select id="memory" bind:value={prefs.memory}>
-    {#each choices.memory as [value, label]}
-      <option {value}>{label}</option>
-    {/each}
-  </select></label>
-</footer>
-<div role="alert">{status}</div>
-<button id="start" disabled={starting} onclick={start}>Start Sync</button>
+  <div class="actions">
+    <div role="alert">{status}</div>
+    <button id="start" class="primary" disabled={starting} onclick={start}>Start Sync</button>
+  </div>
+</main>

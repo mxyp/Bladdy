@@ -9,7 +9,7 @@ export default defineBackground(() => {
       pending.set(ticket, message.session)
       setTimeout(() => pending.delete(ticket), 15000)
       chrome.windows.create({
-        type: 'popup', width: 960, height: 600,
+        type: 'popup', width: 960, height: 680,
         url: chrome.runtime.getURL(`player.html?source=${message.source}&ticket=${ticket}`)
       }).then(() => respond(true), () => {
         pending.delete(ticket)

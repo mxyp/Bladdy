@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Brand from '../../Brand.svelte'
   import Duration from '../../Duration.svelte'
   import { onMount } from 'svelte'
   import { startPlayback } from '../../playback.ts'
@@ -20,7 +21,18 @@
   let showStats = $state(false)
   let style = $state(subtitleStyle())
   let stop = $state<(() => void) | undefined>()
+  let ratio = $state(16 / 9)
+  let fullscreen = $state(false)
+  let idle = $state(false)
+  let idleTimer: ReturnType<typeof setTimeout>
   const running = $derived(!!stop)
+
+  // In fullscreen the toolbar gets out of the way until the pointer moves.
+  function wake() {
+    idle = false
+    clearTimeout(idleTimer)
+    if (fullscreen) idleTimer = setTimeout(() => idle = true, 2500)
+  }
 
   onMount(() => {
     try {
@@ -71,6 +83,7 @@
         if (canvas.width !== frame.displayWidth || canvas.height !== frame.displayHeight) {
           canvas.width = frame.displayWidth
           canvas.height = frame.displayHeight
+          ratio = frame.displayWidth / frame.displayHeight
         }
         ctx.drawImage(frame, 0, 0)
         visible = true
@@ -93,32 +106,41 @@
   }
 </script>
 
-<svelte:window onpagehide={() => stop?.()} />
+<svelte:window onpagehide={() => stop?.()} onpointermove={wake} onkeydown={wake} />
+<svelte:document onfullscreenchange={() => { fullscreen = !!document.fullscreenElement; wake() }} />
 
-<main bind:this={main}>
-  <canvas bind:this={canvas} hidden={!visible}></canvas>
-  <div id="status" role="status">{status}</div>
-  <div id="captions" dir="auto" style:bottom={`max(${style.position}%, ${controls ? barHeight + 20 : 0}px)`} style:color={style.color}
-    style:font-size={`calc(min(2.85vw, 46px) * ${style.size / 100})`}>
-    <bdi id="stable" style:background-color={`rgb(0 0 0 / ${style.opacity}%)`}>{subtitle}</bdi>
-  </div>
+<main bind:this={main} class={{ fullscreen, idle }}>
   <header>
-    <button aria-controls="controls" aria-expanded={controls} onclick={() => controls = !controls}>Controls</button>
-    <button aria-controls="stats" aria-expanded={showStats} onclick={() => showStats = !showStats}>Stats</button>
+    <div class="mast"><Brand /></div>
+    <div class="band">
+      <span id="state" data-state={visible ? 'playing' : running ? 'buffering' : 'stopped'}>{visible ? 'Playing' : running ? 'Buffering' : 'Not playing'}</span>
+      <button aria-controls="stats" aria-expanded={showStats} onclick={() => showStats = !showStats}>Stats</button>
+      {#if captionsEnabled}
+        <button aria-controls="controls" aria-expanded={controls} disabled={!running} onclick={() => controls = !controls}>Controls</button>
+      {/if}
+      <button id="full" disabled={!visible} onclick={() => fullscreen ? document.exitFullscreen() : main.requestFullscreen()}>{fullscreen ? 'Exit fullscreen' : 'Fullscreen'}</button>
+      <button id="toggle" disabled={!running} onclick={() => stop?.()}>Stop</button>
+    </div>
+    <aside id="stats" hidden={!showStats}>{stats}</aside>
   </header>
-  <aside id="stats" hidden={!showStats}>{stats}</aside>
   <div id="notice" role="status">{notice}</div>
+  <section class="stage">
+    <div class="screen" style:--ratio={ratio}>
+      <canvas bind:this={canvas} hidden={!visible}></canvas>
+      <div id="status" role="status" hidden={visible}>{status}</div>
+      <div id="captions" dir="auto" style:bottom={`max(${style.position}%, ${fullscreen && controls ? barHeight + 20 : 0}px)`} style:color={style.color}
+        style:font-size={`calc(min(2.85cqw, 46px) * ${style.size / 100})`}>
+        <bdi id="stable" style:background-color={`rgb(0 0 0 / ${style.opacity}%)`}>{subtitle}</bdi>
+      </div>
+    </div>
+  </section>
   <footer bind:offsetHeight={barHeight} id="controls" hidden={!controls}>
-    {#if captionsEnabled}
-      <label>Size <input id="size" type="range" min="60" max="160" step="5" bind:value={style.size}></label>
-      <label>Color <input id="color" type="color" bind:value={style.color}></label>
-      <label>Background <input id="opacity" type="range" min="0" max="100" bind:value={style.opacity}></label>
-      <label>Position <input id="position" type="range" min="0" max="75" bind:value={style.position}></label>
-      <label>Duration
-        <Duration bind:prefs />
-      </label>
-    {/if}
-    <button id="full" disabled={!visible} onclick={() => document.fullscreenElement ? document.exitFullscreen() : main.requestFullscreen()}>Fullscreen</button>
-    <button id="toggle" disabled={!running} onclick={() => stop?.()}>Stop</button>
+    <label class="field">Size <input id="size" type="range" min="60" max="160" step="5" bind:value={style.size}></label>
+    <label class="field">Background <input id="opacity" type="range" min="0" max="100" bind:value={style.opacity}></label>
+    <label class="field">Position <input id="position" type="range" min="0" max="75" bind:value={style.position}></label>
+    <label class="field">Color <input id="color" type="color" bind:value={style.color}></label>
+    <div class="field"><span>Subtitle duration</span>
+      <Duration bind:prefs />
+    </div>
   </footer>
 </main>
